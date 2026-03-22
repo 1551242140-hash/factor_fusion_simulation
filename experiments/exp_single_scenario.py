@@ -157,7 +157,7 @@ def run_single_scenario_experiment(
                 score_train = np.sum(w_train * x_train_last, axis=1)
                 score_test = np.sum(w_test * x_test_last, axis=1)
 
-                head = LinearRegression()
+                head = LinearRegression(n_jobs=-1)
                 head.fit(score_train.reshape(-1, 1), arrays_window["y_train"])
                 y_pred = head.predict(score_test.reshape(-1, 1))
 
@@ -211,7 +211,7 @@ def run_single_scenario_experiment(
             score_train = x_train_last @ weights
             score_test = x_test_last @ weights
 
-            head = LinearRegression()
+            head = LinearRegression(n_jobs=-1)
             head.fit(score_train.reshape(-1, 1), arrays_window["y_train"])
             y_pred = head.predict(score_test.reshape(-1, 1))
 

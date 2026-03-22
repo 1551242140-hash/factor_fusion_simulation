@@ -116,9 +116,18 @@ class MFDANNoLSTMModel(BaseModel):
         super().__init__(model_name="mfdan_no_lstm", config=config)
         self.net: Optional[MFDANNoLSTMNet] = None
         if hasattr(config, "device"):
-            self.device = torch.device(config.device)
+            if config.device == "cuda" and not torch.cuda.is_available():
+                self.device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+            else:
+                self.device = torch.device(config.device)
         else:
-            self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+            if torch.cuda.is_available():
+                self.device = torch.device("cuda")
+            elif torch.backends.mps.is_available():
+                self.device = torch.device("mps")
+            else:
+                self.device = torch.device("cpu")
+        
         if self.device.type == "cuda" and not torch.cuda.is_available():
             raise RuntimeError("CUDA requested but torch.cuda.is_available() is False.")
 
@@ -163,8 +172,8 @@ class MFDANNoLSTMModel(BaseModel):
         loss_fn = nn.MSELoss()
 
         train_ds = TensorDataset(
-            torch.tensor(x_train, dtype=torch.float32),
-            torch.tensor(y_train, dtype=torch.float32).view(-1, 1),
+            torch.tensor(x_train, dtype=torch.float32, device=self.device),
+            torch.tensor(y_train, dtype=torch.float32, device=self.device).view(-1, 1),
         )
         train_loader = DataLoader(
             train_ds,
@@ -175,14 +184,15 @@ class MFDANNoLSTMModel(BaseModel):
         best_valid_loss = np.inf
         best_state_dict = None
 
+        if x_valid is not None:
+            x_valid_t = torch.tensor(x_valid, dtype=torch.float32, device=self.device)
+            y_valid_t = torch.tensor(y_valid, dtype=torch.float32, device=self.device).view(-1, 1)
+
         for epoch in range(self.config.epochs):
             self.net.train()
             batch_losses = []
 
             for xb, yb in train_loader:
-                xb = xb.to(self.device)
-                yb = yb.to(self.device)
-
                 out = self.net(xb)
                 pred = out["pred"]
                 loss = loss_fn(pred, yb)
@@ -207,10 +217,8 @@ class MFDANNoLSTMModel(BaseModel):
                 valid_losses = []
                 with torch.no_grad():
                     for start in range(0, x_valid.shape[0], self.config.batch_size):
-                        xv = torch.tensor(x_valid[start:start + self.config.batch_size], dtype=torch.float32).to(self.device)
-                        yv = torch.tensor(
-                            y_valid[start:start + self.config.batch_size], dtype=torch.float32
-                        ).view(-1, 1).to(self.device)
+                        xv = x_valid_t[start:start + self.config.batch_size]
+                        yv = y_valid_t[start:start + self.config.batch_size]
                         out_val = self.net(xv)
                         valid_losses.append(float(loss_fn(out_val["pred"], yv).item()))
                 valid_loss = float(np.mean(valid_losses))
@@ -254,9 +262,12 @@ class MFDANNoLSTMModel(BaseModel):
         tw_list = []
         df_list = []
         pooled_list = []
+        
+        x_t = torch.tensor(x, dtype=torch.float32, device=self.device)
+        
         with torch.no_grad():
             for start in range(0, x.shape[0], self.config.batch_size):
-                xt = torch.tensor(x[start:start + self.config.batch_size], dtype=torch.float32).to(self.device)
+                xt = x_t[start:start + self.config.batch_size]
                 out = self.net(xt)
                 pred_list.append(out["pred"].detach().cpu().numpy().reshape(-1))
                 if return_attention:
@@ -286,9 +297,12 @@ class MFDANNoLSTMModel(BaseModel):
         x = self.nan_to_num(np.asarray(x, dtype=np.float32))
         self.net.eval()
         factor_weights_list = []
+        
+        x_t = torch.tensor(x, dtype=torch.float32, device=self.device)
+        
         with torch.no_grad():
             for start in range(0, x.shape[0], self.config.batch_size):
-                xt = torch.tensor(x[start:start + self.config.batch_size], dtype=torch.float32).to(self.device)
+                xt = x_t[start:start + self.config.batch_size]
                 out = self.net(xt)
                 factor_weights_list.append(out["factor_weights"].detach().cpu().numpy())
             factor_weights = np.concatenate(factor_weights_list, axis=0)

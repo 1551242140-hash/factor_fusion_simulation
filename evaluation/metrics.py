@@ -33,13 +33,15 @@ def pearson_ic(y_true: np.ndarray, y_pred: np.ndarray) -> float:
 
 
 def spearman_ic(y_true: np.ndarray, y_pred: np.ndarray) -> float:
-    y_true = pd.Series(np.asarray(y_true).reshape(-1))
-    y_pred = pd.Series(np.asarray(y_pred).reshape(-1))
+    y_true = np.asarray(y_true).reshape(-1)
+    y_pred = np.asarray(y_pred).reshape(-1)
 
     if len(y_true) < 2:
         return np.nan
 
-    return float(y_true.corr(y_pred, method="spearman"))
+    from scipy.stats import spearmanr
+    res = spearmanr(y_true, y_pred)
+    return float(res[0])
 
 
 def directional_accuracy(y_true: np.ndarray, y_pred: np.ndarray) -> float:

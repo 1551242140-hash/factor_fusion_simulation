@@ -10,10 +10,17 @@ def compute_ic(x, y):
     x: [N, K]
     y: [N]
     """
-    x = pd.DataFrame(x)
-    y = pd.Series(y)
-    ic = x.corrwith(y, method="spearman")
-    return ic.values
+    from scipy.stats import rankdata
+    # 向量化计算 Spearman 相关系数
+    xr = rankdata(x, axis=0)
+    yr = rankdata(y)
+    xr = xr - xr.mean(axis=0)
+    yr = yr - yr.mean()
+    cov = (xr * yr[:, None]).sum(axis=0)
+    var_x = (xr**2).sum(axis=0)
+    var_y = (yr**2).sum()
+    ic = cov / np.sqrt(var_x * var_y + 1e-12)
+    return ic
 
 
 class ICWeightModel(BaseModel):

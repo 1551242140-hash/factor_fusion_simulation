@@ -57,9 +57,18 @@ if torch is not None:
             super().__init__(model_name="mean_pooling_mlp", config=config)
             self.net = None
             if hasattr(config, "device"):
-                self.device = torch.device(config.device)
+                if config.device == "cuda" and not torch.cuda.is_available():
+                    self.device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+                else:
+                    self.device = torch.device(config.device)
             else:
-                self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+                if torch.cuda.is_available():
+                    self.device = torch.device("cuda")
+                elif torch.backends.mps.is_available():
+                    self.device = torch.device("mps")
+                else:
+                    self.device = torch.device("cpu")
+                    
             if self.device.type == "cuda" and not torch.cuda.is_available():
                 raise RuntimeError("CUDA requested but torch.cuda.is_available() is False.")
 
@@ -81,17 +90,16 @@ if torch is not None:
                 weight_decay=self.config.weight_decay,
             )
             loss_fn = nn.MSELoss()
+            
+            x_train_t = torch.tensor(x_train, dtype=torch.float32, device=self.device)
+            y_train_t = torch.tensor(y_train, dtype=torch.float32, device=self.device).view(-1, 1)
 
-            ds = TensorDataset(
-                torch.tensor(x_train, dtype=torch.float32),
-                torch.tensor(y_train, dtype=torch.float32).view(-1, 1),
-            )
+            ds = TensorDataset(x_train_t, y_train_t)
             dl = DataLoader(ds, batch_size=self.config.batch_size, shuffle=True)
 
             for _ in range(self.config.epochs):
                 self.net.train()
                 for xb, yb in dl:
-                    xb, yb = xb.to(self.device), yb.to(self.device)
                     out = self.net(xb)
                     loss = loss_fn(out["pred"], yb)
                     optimizer.zero_grad()
@@ -105,8 +113,9 @@ if torch is not None:
             self.check_input_3d(x)
             x = np.asarray(x, dtype=np.float32)
             self.net.eval()
+            x_t = torch.tensor(x, dtype=torch.float32, device=self.device)
             with torch.no_grad():
-                out = self.net(torch.tensor(x, dtype=torch.float32).to(self.device))
+                out = self.net(x_t)
                 return out["pred"].detach().cpu().numpy().reshape(-1)
 else:
     MeanPoolingMLPNet = None

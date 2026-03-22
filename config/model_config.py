@@ -46,7 +46,7 @@ class DeepFMConfig:
     hidden_dims: List[int] = field(default_factory=lambda: [64, 32])
     dropout: float = 0.1
     learning_rate: float = 1e-3
-    batch_size: int = 32
+    batch_size: int = 512
     epochs: int = 20
     weight_decay: float = 1e-5
     activation: str = "relu"
@@ -76,7 +76,7 @@ class MFDANNoLSTMConfig:
     # 训练参数
     dropout: float = 0.1
     learning_rate: float = 1e-3
-    batch_size: int = 32
+    batch_size: int = 512
     epochs: int = 30
     weight_decay: float = 1e-5
     activation: str = "relu"

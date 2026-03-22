@@ -48,9 +48,18 @@ class DeepFMModel(BaseModel):
         super().__init__(model_name="deepfm", config=config)
         self.net = None
         if hasattr(config, "device"):
-            self.device = torch.device(config.device)
+            if config.device == "cuda" and not torch.cuda.is_available():
+                self.device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+            else:
+                self.device = torch.device(config.device)
         else:
-            self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+            if torch.cuda.is_available():
+                self.device = torch.device("cuda")
+            elif torch.backends.mps.is_available():
+                self.device = torch.device("mps")
+            else:
+                self.device = torch.device("cpu")
+                
         if self.device.type == "cuda" and not torch.cuda.is_available():
             raise RuntimeError("CUDA requested but torch.cuda.is_available() is False.")
 
@@ -67,17 +76,16 @@ class DeepFMModel(BaseModel):
         optimizer = optim.Adam(self.net.parameters(), lr=self.config.learning_rate)
         loss_fn = nn.MSELoss()
         batch_size = getattr(self.config, "batch_size", 256)
-        ds = TensorDataset(
-            torch.tensor(x_train, dtype=torch.float32),
-            torch.tensor(y_train, dtype=torch.float32),
-        )
+        
+        x_train_t = torch.tensor(x_train, dtype=torch.float32, device=self.device)
+        y_train_t = torch.tensor(y_train, dtype=torch.float32, device=self.device)
+        
+        ds = TensorDataset(x_train_t, y_train_t)
         dl = DataLoader(ds, batch_size=batch_size, shuffle=True)
 
         for _ in range(self.config.epochs):
             self.net.train()
             for xb, yb in dl:
-                xb = xb.to(self.device)
-                yb = yb.to(self.device)
                 pred = self.net(xb)
                 loss = loss_fn(pred, yb)
                 optimizer.zero_grad()
@@ -88,9 +96,9 @@ class DeepFMModel(BaseModel):
         return self
 
     def predict(self, x, **kwargs):
-        x = torch.tensor(x, dtype=torch.float32).to(self.device)
+        x_t = torch.tensor(x, dtype=torch.float32, device=self.device)
         with torch.no_grad():
-            return self.net(x).detach().cpu().numpy().flatten()
+            return self.net(x_t).detach().cpu().numpy().flatten()
 
     def get_factor_weights(self, x: np.ndarray) -> np.ndarray:
         if not self.is_fitted or self.net is None:
@@ -100,9 +108,11 @@ class DeepFMModel(BaseModel):
         grad_sum = None
         sample_count = 0
         self.net.eval()
+        
+        x_t = torch.tensor(x, dtype=torch.float32, device=self.device, requires_grad=True)
+        
         for start in range(0, x.shape[0], batch_size):
-            xb = x[start:start + batch_size]
-            xt = torch.tensor(xb, dtype=torch.float32, device=self.device, requires_grad=True)
+            xt = x_t[start:start + batch_size]
             pred = self.net(xt).reshape(-1)
             grad = torch.autograd.grad(pred.sum(), xt, create_graph=False, retain_graph=False)[0]
             grad_abs = grad.detach().abs().sum(dim=0)
