@@ -39,8 +39,8 @@ class ExperimentConfig:
     prediction_head: str = "linear"
 
     # 重复实验
-    n_seeds: int = 5
-    seeds: List[int] = field(default_factory=lambda: [42, 52, 62, 72, 82])
+    n_seeds: int = 3  # 从 5 减小到 3
+    seeds: List[int] = field(default_factory=lambda: [42, 52, 62])
 
     # 滚动评估
     use_rolling_evaluation: bool = True

@@ -47,7 +47,7 @@ class DeepFMConfig:
     dropout: float = 0.1
     learning_rate: float = 1e-3
     batch_size: int = 512
-    epochs: int = 20
+    epochs: int = 5  # 从 20 减小到 5
     weight_decay: float = 1e-5
     activation: str = "relu"
     output_dim: int = 1
@@ -77,7 +77,7 @@ class MFDANNoLSTMConfig:
     dropout: float = 0.1
     learning_rate: float = 1e-3
     batch_size: int = 512
-    epochs: int = 30
+    epochs: int = 10  # 从 30 减小到 10
     weight_decay: float = 1e-5
     activation: str = "relu"
 
