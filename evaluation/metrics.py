@@ -99,6 +99,8 @@ def cross_sectional_metrics_by_time(
 
     return {
         "cs_pearson_ic_mean": float(np.nanmean(pearson_list)),
+        "cs_pearson_ic_std": float(np.nanstd(pearson_list)),
         "cs_spearman_ic_mean": float(np.nanmean(spearman_list)),
+        "cs_spearman_ic_std": float(np.nanstd(spearman_list)),
         "cs_directional_accuracy_mean": float(np.nanmean(da_list)),
     }

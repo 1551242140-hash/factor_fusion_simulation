@@ -332,29 +332,32 @@ def analyze_model_comparison():
 
     df = pd.read_csv(records_path)
 
-    metric_col = _find_metric_col(
-        df,
-        [
-            "cs_spearman_ic_mean",
-            "cs_pearson_ic_mean",
-            "long_short_spread_mean",
-            "topk_hit_rate_mean",
-            "rmse",
-        ],
-    )
-    if metric_col is None:
-        print("Skip model comparison: no target metric column found")
-        return
-
-    higher_is_better = metric_col not in {"mse", "rmse", "mae"}
-
-    plot_model_bar_with_error(
-        records_df=df,
-        metric_col=metric_col,
-        title=f"Model Comparison ({metric_col})",
-        higher_is_better=higher_is_better,
-        fig_name=f"model_comparison_{metric_col}",
-    )
+    if "cs_spearman_ic_std" in df.columns and "cs_spearman_ic_mean" in df.columns:
+        df["cs_spearman_ic_ir"] = df["cs_spearman_ic_mean"] / (df["cs_spearman_ic_std"] + 1e-8)
+    
+    metrics_to_plot = []
+    for m in ["cs_spearman_ic_ir", "cs_spearman_ic_mean", "cs_spearman_ic_std"]:
+        if m in df.columns:
+            metrics_to_plot.append(m)
+            
+    if not metrics_to_plot:
+        # Fallback to older metrics
+        fallback_col = _find_metric_col(df, ["cs_spearman_ic_mean", "cs_pearson_ic_mean"])
+        if fallback_col:
+            metrics_to_plot.append(fallback_col)
+        else:
+            print("Skip model comparison: no target metric column found")
+            return
+            
+    for metric in metrics_to_plot:
+            higher_is_better = metric != "cs_spearman_ic_std"
+            plot_model_bar_with_error(
+                records_df=df,
+                metric_col=metric,
+                title=f"Model Comparison ({metric})",
+                higher_is_better=higher_is_better,
+                fig_name=f"model_comparison_{metric}",
+            )
 
 
 def analyze_ic_series():
@@ -461,30 +464,29 @@ def analyze_robustness():
         return
 
     df = pd.read_csv(records_path)
+    
+    if "cs_spearman_ic_std" in df.columns and "cs_spearman_ic_mean" in df.columns:
+        df["cs_spearman_ic_ir"] = df["cs_spearman_ic_mean"] / (df["cs_spearman_ic_std"] + 1e-8)
 
-    metric_col = _find_metric_col(
-        df,
-        [
-            "cs_spearman_ic_mean",
-            "cs_pearson_ic_mean",
-            "long_short_spread_mean",
-            "topk_hit_rate_mean",
-            "rmse",
-        ],
-    )
-    if metric_col is None:
+    metrics_to_plot = []
+    for m in ["cs_spearman_ic_ir", "cs_spearman_ic_mean", "cs_spearman_ic_std"]:
+        if m in df.columns:
+            metrics_to_plot.append(m)
+            
+    if not metrics_to_plot:
         print("Skip robustness curves: no target metric column found")
         return
 
     robustness_dims = sorted(df["robustness_dim"].dropna().unique())
     for robustness_dim in robustness_dims:
-        plot_robustness_curve(
-            records_df=df,
-            robustness_dim=robustness_dim,
-            metric_col=metric_col,
-            title=f"Robustness: {metric_col} vs {robustness_dim}",
-            fig_name=f"robustness_{robustness_dim}_{metric_col}",
-        )
+        for metric in metrics_to_plot:
+            plot_robustness_curve(
+                records_df=df,
+                robustness_dim=robustness_dim,
+                metric_col=metric,
+                title=f"Robustness: {metric} vs {robustness_dim}",
+                fig_name=f"robustness_{robustness_dim}_{metric}",
+            )
 
 
 def main():

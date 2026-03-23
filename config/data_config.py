@@ -10,7 +10,7 @@ class DataConfig:
     """
 
     # 基本维度
-    n_assets: int = 100  # 从 500 减小到 100
+    n_assets: int = 300  # 从 500 减小到 100
     n_periods: int = 240 # 从 480 减小到 240
     n_factors: int = 40
 
